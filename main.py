@@ -36,7 +36,7 @@ def serie_sintetica(rng: np.random.Generator) -> Serie:
 
 
 def ler_argumentos() -> argparse.Namespace:
-    leitor = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    leitor = argparse.ArgumentParser(description="Ajusta modelos ao boato do Pix.")
     leitor.add_argument("--csv", type=Path, default=RAIZ / "dados" / "multiTimeline.csv",
                         help="CSV exportado pelo Google Trends")
     leitor.add_argument("--demo", action="store_true", help="usa dados sintéticos")
