@@ -36,7 +36,8 @@ def serie_sintetica(rng: np.random.Generator) -> Serie:
 
 
 def ler_argumentos() -> argparse.Namespace:
-    leitor = argparse.ArgumentParser(description="Ajusta modelos ao boato do Pix.")
+    leitor = argparse.ArgumentParser(
+        description="Ajusta modelos compartimentais ao boato da taxação do Pix.")
     leitor.add_argument("--csv", type=Path, default=RAIZ / "dados" / "multiTimeline.csv",
                         help="CSV exportado pelo Google Trends")
     leitor.add_argument("--demo", action="store_true", help="usa dados sintéticos")
@@ -77,13 +78,15 @@ def main() -> int:
         bootstrap(ajuste, serie.t, serie.y, rng, argumentos.bootstrap)
 
     print("Testando a data de início e simulando cenários...", flush=True)
-    inicios = sensibilidade_inicio(melhor, serie.t, serie.y, rng, max(1, argumentos.partidas // 3))
+    # O SEIZ ajusta a curva sem determinar o início, por isso a data vem sempre do SIR.
+    inicios = sensibilidade_inicio(
+        ajustes["SIR"], serie.t, serie.y, rng, max(1, argumentos.partidas // 3))
     cenarios, reducao_observada = simular_cenarios(ajustes["INT"], float(serie.t[-1]))
 
     figura_ajuste(serie, ajustes, pasta)
     figura_cenarios(cenarios, pasta, serie.sintetica)
     salvar_tabelas(serie, ajustes, cenarios, pasta)
-    salvar_macros(serie, ajustes, melhor, inicios, cenarios, reducao_observada, pasta)
+    salvar_macros(serie, ajustes, inicios, cenarios, reducao_observada, pasta)
 
     print(resumo(ajustes, melhor, inicios, reducao_observada))
     if argumentos.demo:
