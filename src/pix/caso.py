@@ -48,10 +48,13 @@ def executar(argumentos: argparse.Namespace, raiz: Path) -> None:
     pasta.mkdir(parents=True, exist_ok=True)
     print(f"Série: {', '.join(serie.termos)} | {len(serie.y)} dias")
 
+    # Sorteio separado: a segunda etapa da busca não altera os sorteios seguintes.
+    rng_refino = np.random.default_rng([argumentos.semente, 1])
     ajustes = {}
     for modelo in MODELOS:
         print(f"Ajustando {modelo.rotulo}...", flush=True)
-        ajustes[modelo.nome] = ajustar(modelo, serie.t, serie.y, rng, argumentos.partidas)
+        ajustes[modelo.nome] = ajustar(
+            modelo, serie.t, serie.y, rng, argumentos.partidas, rng_refino=rng_refino)
     melhor = comparar(ajustes)
 
     for ajuste in ajustes.values():

@@ -39,12 +39,17 @@ def executar(argumentos: argparse.Namespace, raiz: Path) -> None:
     janelas = {n: recortar(s, ANTES_DO_PICO, DEPOIS_DO_PICO, n) for n, s in series.items()}
     amplas = {n: recortar(s, ANTES_AMPLA, DEPOIS_AMPLA, n) for n, s in series.items()}
 
+    # Sorteios separados: a segunda etapa da busca não altera os da primeira.
     rng = np.random.default_rng(argumentos.semente)
+    rng_refino = np.random.default_rng([argumentos.semente, 1])
     ajustes, comparacoes, parametros, curvas = {}, [], [], []
     for pais in series:
-        for janela, serie in (("principal", janelas[pais]), ("ampla", amplas[pais])):
-            print(f"Ajustando {pais}, janela {janela} ({len(serie)} dias)...", flush=True)
-            resultado, medidas = comparar(serie, rng, argumentos.partidas)
+        print(f"Ajustando {pais}, janelas de {len(janelas[pais])} e {len(amplas[pais])} dias...",
+              flush=True)
+        recortes = {"principal": janelas[pais], "ampla": amplas[pais]}
+        resultados = comparar(recortes, rng, rng_refino, argumentos.partidas)
+        for janela, (resultado, medidas) in resultados.items():
+            serie = recortes[janela]
             comparacoes.append(linha_comparacao(pais, janela, serie, resultado, medidas))
             parametros += linhas_parametros(pais, janela, resultado)
             if janela == "principal":

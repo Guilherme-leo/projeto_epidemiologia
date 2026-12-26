@@ -17,6 +17,7 @@ def figura_paises(
     janelas: dict[str, pd.Series], ajustes: dict[str, dict[str, Resultado]], pasta: Path
 ) -> None:
     quadro, eixos = plt.subplots(2, 2, figsize=(7.0, 3.2), sharey=True)
+    topo = 110.0
     for eixo, (nome, serie) in zip(eixos.flat, janelas.items()):
         dia_zero = serie.idxmax() - pd.Timedelta(days=ANTES_DO_PICO)
         malha = np.linspace(0.0, float(len(serie) - 1), 600)
@@ -26,12 +27,13 @@ def figura_paises(
         for chave, r in ajustes[nome].items():
             cor, traco = ESTILO_MODELO[chave]
             curva = r.fundo + r.kappa * simular(r.modelo, r.parametros, malha)
+            topo = max(topo, 1.05 * float(curva.max()))
             eixo.plot(datas, curva, color=cor, linestyle=traco, linewidth=2,
                       label=r.modelo.rotulo)
         eixo.set_title(nome, loc="left", fontsize=9)
-        eixo.set_ylim(0, 110)
         eixo.set_yticks([0, 50, 100])
         formatar_datas(eixo, 7)
+    eixos[0, 0].set_ylim(0, topo)  # os quatro painéis dividem o mesmo eixo vertical
     for eixo in eixos[:, 0]:
         eixo.set_ylabel("Interesse de busca")
     alcas, rotulos = eixos[0, 0].get_legend_handles_labels()

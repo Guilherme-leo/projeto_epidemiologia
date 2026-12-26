@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..comum.ajuste import Ajuste
+from ..comum.ajuste import Ajuste, leitura, vantagem_seiz
 from ..comum.modelos import DIA_REVOGACAO
 from .dados import DIA_ZERO, Serie
 
@@ -144,6 +144,8 @@ def montar_resumo(
     # Queda do contágio que impede o crescimento no começo do surto.
     limiar = 100.0 * (1.0 - 1.0 / ajustes["INT"].parametros["R0"])
 
+    vantagem, _ = vantagem_seiz(sir, seiz, len(serie.y))
+
     linhas = [
         f"Dias na série: {len(serie.y)} | pico: {serie.datas[int(serie.y.argmax())]:%d/%m/%Y}",
         "",
@@ -157,6 +159,8 @@ def montar_resumo(
     linhas += [
         "",
         _leitura_modelo(ajustes, melhor),
+        f"Vantagem do SEIZ sobre o SIR, descontada a semelhança entre dias vizinhos: "
+        f"{vantagem:.1f} ({leitura(vantagem)}).",
         f"Início estimado do boato, pelo SIR: {_dia(sir.parametros['t0'])} "
         f"(intervalo de 95%: {_intervalo_inicio(sir)}).",
         "Início conforme a fração infectada inicial: "

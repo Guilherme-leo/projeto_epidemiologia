@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from .comparacao import Resultado, leitura
+from ..comum.ajuste import leitura
+from .comparacao import Resultado
 
 
 def linha_comparacao(
@@ -65,6 +66,7 @@ def montar_resumo(comparacoes: list[dict[str, object]], partidas: int, semente: 
     """Texto com os principais números, mostrado na tela e salvo em resumo.txt."""
     linhas = [
         f"Partidas por modelo: {partidas} | semente: {semente}",
+        "Busca em duas etapas: pontos sorteados e tentativas em torno das melhores soluções.",
         "",
         f"{'País':<16}{'Janela':<11}{'Pico':<12}{'R2 SIR':>7}{'R2 SEIZ':>9}"
         f"{'Vantagem':>10}  Leitura",

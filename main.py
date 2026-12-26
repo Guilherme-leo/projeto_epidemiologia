@@ -1,3 +1,10 @@
+"""Ajusta modelos de epidemia a boatos, com dados de busca do Google Trends.
+
+    python main.py pix           boato da taxação do Pix (2025)
+    python main.py pix --demo    teste com dados sintéticos
+    python main.py momo          desafio da Momo em quatro países (2019)
+"""
+
 from __future__ import annotations
 
 import argparse
