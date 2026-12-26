@@ -1,7 +1,7 @@
 """Modelos compartimentais usados para descrever o boato.
 
 Todos trabalham com frações da população alcançável pelo boato (S + ... = 1) e
-com o tempo em dias desde 1º de janeiro de 2025.
+com o tempo em dias, contados a partir do dia zero de cada caso.
 
     SIR      suscetíveis, infectados, recuperados
     SIR_INT  SIR cuja taxa de contágio cai a partir da revogação da norma
@@ -20,7 +20,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 
 I0_PADRAO = 1e-4  # fração infectada no dia em que o boato "começa"
-DIA_REVOGACAO = 14.0  # 15 de janeiro de 2025
+DIA_REVOGACAO = 14.0  # caso do Pix: 15 de janeiro de 2025
 LARGURA_TRANSICAO = 0.25  # dias; suaviza o degrau para o integrador
 
 
@@ -61,7 +61,7 @@ class Modelo:
 
 R0 = Parametro("R0", 1.05, 15.0, True, "número de reprodução inicial")
 GAMA = Parametro("gama", 0.03, 3.0, True, "taxa de perda de interesse (1/dia)")
-INICIO = Parametro("t0", -31.0, 10.0, False, "início do boato (dias desde 01/01/2025)")
+INICIO = Parametro("t0", -31.0, 10.0, False, "início do boato (dias desde o dia zero)")
 ETA = Parametro("eta", 0.0, 1.0, False, "redução do contágio após a revogação")
 EPSILON = Parametro("epsilon", 0.05, 5.0, True, "taxa de ativação dos expostos (1/dia)")
 P = Parametro("p", 0.0, 1.0, False, "fração que adere no primeiro contato")

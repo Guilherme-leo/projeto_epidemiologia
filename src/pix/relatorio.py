@@ -1,51 +1,29 @@
+"""Resultados do caso do Pix: tabelas em CSV e resumo em texto."""
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import pandas as pd
 
-from .ajuste import Ajuste
+from ..comum.ajuste import Ajuste
+from ..comum.modelos import DIA_REVOGACAO
 from .dados import DIA_ZERO, Serie
-from .modelos import DIA_REVOGACAO
-
-# Nome do comando LaTeX para cada parâmetro (comandos só aceitam letras).
-COMANDO = {
-    "R0": "Rzero",
-    "gama": "gama",
-    "t0": "inicio",
-    "eta": "etaP",
-    "epsilon": "epsP",
-    "p": "pP",
-    "b": "bP",
-    "z0": "zP",
-}
 
 
 def _dia(t: float) -> str:
     return (DIA_ZERO + pd.Timedelta(days=float(t))).strftime("%d/%m/%Y")
 
 
-def _numero(valor: float, casas: int = 2) -> str:
-    texto = f"{valor:.{casas}f}".replace(".", "{,}")
-    return rf"\ensuremath{{{texto}}}"
-
-
-def _valor(nome: str, valor: float) -> str:
-    if nome == "t0":
-        return _dia(valor)
-    return _numero(valor, 4 if nome == "z0" else 2)
-
-
-def _intervalo(ajuste: Ajuste, nome: str) -> str:
-    if nome not in ajuste.intervalos:
+def _intervalo_inicio(sir: Ajuste) -> str:
+    if "t0" not in sir.intervalos:
         return "não calculado"
-    baixo, alto = ajuste.intervalos[nome]
-    return f"{_valor(nome, baixo)} a {_valor(nome, alto)}"
+    baixo, alto = sir.intervalos["t0"]
+    return f"{_dia(baixo)} a {_dia(alto)}"
 
 
 # --- Frases de leitura -------------------------------------------------------
-# O texto do artigo não pode afirmar um resultado antes de ele existir. Estas
-# frases são escolhidas pelo valor obtido, com regras fixadas de antemão.
+# As frases são escolhidas pelo valor obtido, com regras fixadas de antemão.
 
 
 def _leitura_modelo(ajustes: dict[str, Ajuste], melhor: Ajuste) -> str:
@@ -153,63 +131,24 @@ def salvar_tabelas(
     cenarios.to_csv(pasta / "cenarios.csv", index=False)
 
 
-def salvar_macros(
+def montar_resumo(
     serie: Serie,
-    ajustes: dict[str, Ajuste],
-    inicios: dict[float, float],
-    cenarios: pd.DataFrame,
-    reducao_observada: float,
-    pasta: Path,
-) -> None:
-    """Escreve resultados.tex, lido por artigo.tex."""
-    m: dict[str, str] = {}
-    for nome, a in ajustes.items():
-        m[f"AICc{nome}"] = _numero(a.aicc, 1)
-        m[f"dAICc{nome}"] = _numero(a.delta, 1)
-        m[f"peso{nome}"] = _numero(a.peso, 2)
-        m[f"RMSE{nome}"] = _numero(a.rmse, 1)
-        m[f"Rdois{nome}"] = _numero(a.r2, 2)
-        m[f"autocorr{nome}"] = _numero(a.autocorrelacao, 2)
-        for p in a.modelo.nomes:
-            m[f"{COMANDO[p]}{nome}"] = _valor(p, a.parametros[p])
-            m[f"{COMANDO[p]}{nome}ic"] = _intervalo(a, p)
-
-    def cenario(dia: float, eficacia: float) -> str:
-        linha = cenarios[(cenarios["dia"] == dia) & (cenarios["eficacia"] == eficacia)]
-        return _numero(float(linha["reducao_pct"].iloc[0]), 0) + r"\%"
-
-    m["dataPico"] = serie.datas[int(serie.y.argmax())].strftime("%d/%m/%Y")
-    m["numeroDias"] = str(len(serie.y))
-    m["inicioIbaixo"] = _dia(inicios[1e-5])
-    m["inicioIalto"] = _dia(inicios[1e-3])
-    m["reducaoObservada"] = _numero(reducao_observada, 0) + r"\%"
-    m["cenarioCedo"] = cenario(2.0, 0.50)
-    m["cenarioMeio"] = cenario(7.0, 0.50)
-    m["cenarioTarde"] = cenario(DIA_REVOGACAO, 0.50)
-    m["cenarioForte"] = cenario(2.0, 0.75)
-    # Queda do contágio que impede o crescimento no começo do surto.
-    m["limiar"] = _numero(100.0 * (1.0 - 1.0 / ajustes["INT"].parametros["R0"]), 0) + r"\%"
-    revogacao = serie.t == DIA_REVOGACAO
-    m["obsRevogacao"] = _numero(float(serie.y[revogacao][0]), 0)
-    m["prevRevogacao"] = _numero(float(ajustes["SIR"].previsto[revogacao][0]), 0)
-    m["saltoSEIZ"] = _numero(ajustes["SEIZ"].kappa * ajustes["SEIZ"].i0, 1)
-    m["leituraModelo"] = _leitura_modelo(ajustes, min(ajustes.values(), key=lambda a: a.aicc))
-    m["leituraInicio"] = _leitura_inicio(ajustes["SIR"], inicios)
-    m["leituraIntervencao"] = _leitura_intervencao(ajustes)
-    m["avisoPresos"] = _aviso_presos(ajustes)
-
-    linhas = ["% Gerado por main.py. Não edite: rode o programa de novo."]
-    linhas += [rf"\newcommand{{\{nome}}}{{{valor}}}" for nome, valor in m.items()]
-    (pasta / "resultados.tex").write_text("\n".join(linhas) + "\n", encoding="utf-8")
-
-
-def resumo(
     ajustes: dict[str, Ajuste],
     melhor: Ajuste,
     inicios: dict[float, float],
     reducao_observada: float,
 ) -> str:
-    linhas = ["", f"{'Modelo':<30}{'AICc':>9}{'delta':>8}{'peso':>7}{'RMSE':>7}{'R2':>7}"]
+    """Texto com os principais números, mostrado na tela e salvo em resumo.txt."""
+    sir, seiz = ajustes["SIR"], ajustes["SEIZ"]
+    revogacao = serie.t == DIA_REVOGACAO
+    # Queda do contágio que impede o crescimento no começo do surto.
+    limiar = 100.0 * (1.0 - 1.0 / ajustes["INT"].parametros["R0"])
+
+    linhas = [
+        f"Dias na série: {len(serie.y)} | pico: {serie.datas[int(serie.y.argmax())]:%d/%m/%Y}",
+        "",
+        f"{'Modelo':<30}{'AICc':>9}{'delta':>8}{'peso':>7}{'RMSE':>7}{'R2':>7}",
+    ]
     for a in ajustes.values():
         linhas.append(
             f"{a.modelo.rotulo:<30}{a.aicc:>9.1f}{a.delta:>8.1f}{a.peso:>7.2f}"
@@ -218,14 +157,18 @@ def resumo(
     linhas += [
         "",
         _leitura_modelo(ajustes, melhor),
-        f"Início estimado do boato, pelo SIR: {_dia(ajustes['SIR'].parametros['t0'])} "
-        f"(intervalo de 95%: {_intervalo(ajustes['SIR'], 't0')}).",
+        f"Início estimado do boato, pelo SIR: {_dia(sir.parametros['t0'])} "
+        f"(intervalo de 95%: {_intervalo_inicio(sir)}).",
         "Início conforme a fração infectada inicial: "
         + "; ".join(f"{i0:g} -> {_dia(t0)}" for i0, t0 in inicios.items())
         + ".",
-        _leitura_inicio(ajustes["SIR"], inicios),
+        _leitura_inicio(sir, inicios),
         _leitura_intervencao(ajustes),
         f"Redução atribuída à resposta de 15/01 no SIR com intervenção: {reducao_observada:.0f}%.",
+        f"Queda do contágio que impediria o crescimento no começo: mais de {limiar:.0f}%.",
+        f"Interesse em 15/01: {serie.y[revogacao][0]:.0f} pontos observados, "
+        f"{sir.previsto[revogacao][0]:.0f} previstos pelo SIR.",
+        f"Salto do SEIZ no início do boato: {seiz.kappa * seiz.i0:.1f} pontos.",
         _aviso_presos(ajustes),
     ]
     return "\n".join(linhas)

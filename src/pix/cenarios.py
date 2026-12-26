@@ -10,8 +10,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .ajuste import Ajuste
-from .modelos import DIA_REVOGACAO, SIR_INT, simular
+from ..comum.ajuste import Ajuste
+from ..comum.modelos import DIA_REVOGACAO, SIR_INT, simular
 
 EFICACIAS = (0.25, 0.50, 0.75)
 DIAS = tuple(float(d) for d in range(2, 15))  # 3 a 15 de janeiro

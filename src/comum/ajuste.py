@@ -44,7 +44,7 @@ class Ajuste:
         return len(self.modelo.parametros) + 3
 
 
-def _decodificar(modelo: Modelo, u: np.ndarray) -> dict[str, float]:
+def decodificar(modelo: Modelo, u: np.ndarray) -> dict[str, float]:
     # u vive em [1, 2]: com isso o passo relativo do otimizador fica quase
     # igual para todos os parâmetros, inclusive perto do limite inferior.
     return {p.nome: p.de_unitario(ui - 1.0) for p, ui in zip(modelo.parametros, u)}
@@ -55,7 +55,7 @@ def _codificar(modelo: Modelo, parametros: dict[str, float]) -> np.ndarray:
     return np.clip(np.array(u), 1.0 + 1e-6, 2.0 - 1e-6)
 
 
-def _escalar(infectados: np.ndarray, y: np.ndarray) -> tuple[float, float, np.ndarray]:
+def escalar(infectados: np.ndarray, y: np.ndarray) -> tuple[float, float, np.ndarray]:
     """Melhor kappa e fundo, ambos não negativos, para uma curva I(t) dada."""
     maior = infectados.max()
     if maior <= 0:
@@ -70,12 +70,12 @@ def _residuos(
     u: np.ndarray, modelo: Modelo, t: np.ndarray, y: np.ndarray, i0: float
 ) -> np.ndarray:
     try:
-        infectados = simular(modelo, _decodificar(modelo, u), t, i0)
+        infectados = simular(modelo, decodificar(modelo, u), t, i0)
     except RuntimeError:
         return np.full_like(y, RESIDUO_DE_FALHA)
     if not np.isfinite(infectados).all():
         return np.full_like(y, RESIDUO_DE_FALHA)
-    return _escalar(infectados, y)[2] - y
+    return escalar(infectados, y)[2] - y
 
 
 def _otimizar(
@@ -112,8 +112,8 @@ def ajustar(
         partidas.insert(0, _codificar(modelo, chute))
     u = _otimizar(modelo, t, y, i0, partidas)
 
-    parametros = _decodificar(modelo, u)
-    kappa, fundo, previsto = _escalar(simular(modelo, parametros, t, i0), y)
+    parametros = decodificar(modelo, u)
+    kappa, fundo, previsto = escalar(simular(modelo, parametros, t, i0), y)
     residuos = y - previsto
     sse = float(residuos @ residuos)
     n, k = len(y), dimensao + 3
@@ -180,7 +180,7 @@ def bootstrap(
         y_novo = np.clip(ajuste.previsto + sorteio, 0.0, None)
         vizinha = np.clip(partida + rng.normal(0.0, 0.05, len(partida)), 1.001, 1.999)
         u = _otimizar(ajuste.modelo, t, y_novo, ajuste.i0, [partida, vizinha])
-        amostras.append(list(_decodificar(ajuste.modelo, u).values()))
+        amostras.append(list(decodificar(ajuste.modelo, u).values()))
 
     baixos, altos = np.percentile(np.array(amostras), [2.5, 97.5], axis=0)
     ajuste.intervalos = {
